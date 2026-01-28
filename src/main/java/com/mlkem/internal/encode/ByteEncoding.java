@@ -181,9 +181,9 @@ public final class ByteEncoding {
                 coefficients[2 * i] = b0 | ((b1 & 0x0F) << 8);
                 coefficients[2 * i + 1] = (b1 >> 4) | (b2 << 4);
 
-                // For d=12 decoding, apply modular reduction
-                coefficients[2 * i] = coefficients[2 * i] % Q;
-                coefficients[2 * i + 1] = coefficients[2 * i + 1] % Q;
+                // For d=12 decoding, apply constant-time modular reduction
+                coefficients[2 * i] = FieldElement.reduce(coefficients[2 * i]);
+                coefficients[2 * i + 1] = FieldElement.reduce(coefficients[2 * i + 1]);
             }
         } else {
             throw new IllegalArgumentException("Unsupported d: " + d);
