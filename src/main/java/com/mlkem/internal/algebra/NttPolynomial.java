@@ -2,6 +2,8 @@ package com.mlkem.internal.algebra;
 
 import static com.mlkem.internal.algebra.FieldElement.*;
 
+import com.mlkem.internal.crypto.XOF;
+
 /**
  * Represents a polynomial in NTT (Number-Theoretic Transform) domain.
  * Operations in NTT domain are more efficient for multiplication.
@@ -39,6 +41,34 @@ public final class NttPolynomial {
         NttPolynomial p = new NttPolynomial();
         System.arraycopy(coefficients, 0, p.coefficients, 0, N);
         return p;
+    }
+
+    /**
+     * Samples an NTT polynomial uniformly from XOF output (Algorithm 7 in FIPS 203).
+     * The sampled coefficients ARE the NTT representation directly - no NTT
+     * transform is applied.
+     *
+     * @param xof the XOF instance to sample from
+     * @return polynomial with uniformly sampled coefficients in NTT domain
+     */
+    public static NttPolynomial sampleNTT(XOF xof) {
+        int[] coefficients = new int[N];
+        int count = 0;
+
+        while (count < N) {
+            byte[] bytes = xof.squeeze3();
+            int d1 = (bytes[0] & 0xFF) | ((bytes[1] & 0x0F) << 8);
+            int d2 = ((bytes[1] & 0xFF) >> 4) | ((bytes[2] & 0xFF) << 4);
+
+            if (d1 < FieldElement.Q && count < N) {
+                coefficients[count++] = d1;
+            }
+            if (d2 < FieldElement.Q && count < N) {
+                coefficients[count++] = d2;
+            }
+        }
+
+        return new NttPolynomial(coefficients);
     }
 
     /**

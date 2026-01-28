@@ -4,6 +4,7 @@ import com.mlkem.*;
 import com.mlkem.internal.crypto.HashFunctions;
 import com.mlkem.internal.pke.KPKE;
 import com.mlkem.internal.pke.PKEKeyPair;
+import com.mlkem.internal.encode.ByteEncoding;
 import com.mlkem.internal.util.ByteUtils;
 import com.mlkem.internal.util.ConstantTime;
 
@@ -200,6 +201,108 @@ public final class MLKEMImpl implements MLKEM {
             // Note: KPrime and KBar are both potentially returned, so we don't zeroize them here
             // The caller is responsible for the returned value
         }
+    }
+
+    /**
+     * Validates an encapsulation (public) key according to FIPS 203.
+     * Per Section 7.2, encapsulation key validation ensures:
+     * 1. Correct length
+     * 2. All decoded coefficients are in range [0, q-1]
+     */
+    @Override
+    public boolean validateEncapsulationKey(byte[] keyBytes) {
+        if (keyBytes == null || keyBytes.length != params.getEncapsulationKeySize()) {
+            return false;
+        }
+
+        // ek = Encode_12(t̂) || ρ
+        // t̂ is k polynomials with 12-bit coefficients
+        int k = params.getK();
+        int polyByteLen = (256 * 12) / 8; // 384 bytes per polynomial
+        int tHatLen = k * polyByteLen;
+
+        // Validate that remaining 32 bytes exist for ρ
+        if (tHatLen + 32 != keyBytes.length) {
+            return false;
+        }
+
+        // Decode and validate all coefficients in t̂
+        for (int i = 0; i < k; i++) {
+            for (int j = 0; j < 256 / 2; j++) {
+                int offset = i * polyByteLen + j * 3;
+                int b0 = keyBytes[offset] & 0xFF;
+                int b1 = keyBytes[offset + 1] & 0xFF;
+                int b2 = keyBytes[offset + 2] & 0xFF;
+
+                // Extract two 12-bit coefficients
+                int c0 = b0 | ((b1 & 0x0F) << 8);
+                int c1 = (b1 >> 4) | (b2 << 4);
+
+                // Check if coefficients are in valid range [0, q-1]
+                if (c0 >= ParameterSet.Q || c1 >= ParameterSet.Q) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Validates a decapsulation (private) key according to FIPS 203.
+     * Per Section 7.3, decapsulation key validation ensures:
+     * 1. Correct length
+     * 2. Embedded encapsulation key is valid
+     * 3. Hash h matches H(ek)
+     */
+    @Override
+    public boolean validateDecapsulationKey(byte[] keyBytes) {
+        if (keyBytes == null || keyBytes.length != params.getDecapsulationKeySize()) {
+            return false;
+        }
+
+        // dk = dk_pke || ek_pke || h || z
+        int k = params.getK();
+        int dkPkeLen = (k * 256 * 12) / 8;
+        int ekPkeLen = params.getEncapsulationKeySize();
+
+        // Validate dk_pke coefficients (12-bit encoded polynomials)
+        for (int i = 0; i < k; i++) {
+            int polyByteLen = (256 * 12) / 8;
+            for (int j = 0; j < 256 / 2; j++) {
+                int offset = i * polyByteLen + j * 3;
+                int b0 = keyBytes[offset] & 0xFF;
+                int b1 = keyBytes[offset + 1] & 0xFF;
+                int b2 = keyBytes[offset + 2] & 0xFF;
+
+                int c0 = b0 | ((b1 & 0x0F) << 8);
+                int c1 = (b1 >> 4) | (b2 << 4);
+
+                if (c0 >= ParameterSet.Q || c1 >= ParameterSet.Q) {
+                    return false;
+                }
+            }
+        }
+
+        // Extract embedded ek_pke
+        byte[] ekPke = ByteUtils.slice(keyBytes, dkPkeLen, ekPkeLen);
+
+        // Validate the embedded encapsulation key
+        if (!validateEncapsulationKey(ekPke)) {
+            return false;
+        }
+
+        // Extract and verify h = H(ek_pke)
+        byte[] storedH = ByteUtils.slice(keyBytes, dkPkeLen + ekPkeLen, 32);
+        byte[] computedH = HashFunctions.H(ekPke);
+
+        if (!ConstantTime.equals(storedH, computedH)) {
+            return false;
+        }
+
+        // z (last 32 bytes) has no validation constraints - any value is valid
+
+        return true;
     }
 
     // Inner classes for key implementations

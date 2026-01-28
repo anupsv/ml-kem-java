@@ -39,8 +39,11 @@ public final class KPKE {
             int k = params.getK();
             int eta1 = params.getEta1();
 
-            // G(d) -> (rho, sigma)
-            byte[][] gs = HashFunctions.G(d);
+            // G(d || k) -> (rho, sigma) with domain separation (FIPS 203 final)
+            byte[] dWithDomainSep = new byte[d.length + 1];
+            System.arraycopy(d, 0, dWithDomainSep, 0, d.length);
+            dWithDomainSep[d.length] = (byte) k;  // Module dimension as domain separator
+            byte[][] gs = HashFunctions.G(dWithDomainSep);
             byte[] rho = gs[0];
             sigma = gs[1];
 
