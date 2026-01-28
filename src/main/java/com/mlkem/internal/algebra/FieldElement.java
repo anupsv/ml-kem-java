@@ -9,12 +9,6 @@ public final class FieldElement {
     /** The prime modulus q = 3329 */
     public static final int Q = 3329;
 
-    /** q^-1 mod 2^16 for Montgomery reduction */
-    public static final int Q_INV = 62209;
-
-    /** 2^16 mod q for Montgomery operations */
-    public static final int MONT_R = 169;
-
     /** Barrett reduction constant: floor(2^26 / q) */
     private static final int BARRETT_CONST = 20159;
 
@@ -40,28 +34,18 @@ public final class FieldElement {
     }
 
     /**
-     * Reduces a potentially negative value to [0, q-1].
+     * Reduces a small signed value to [0, q-1] in constant time.
+     * Used for CBD sampling where inputs are in range [-eta, eta] with eta <= 3.
      * This implementation is constant-time to prevent timing side-channels.
      *
-     * @param a the value to reduce
+     * @param a the value to reduce (must be in range [-eta, eta] where eta <= 3)
      * @return a mod q in range [0, q-1]
      */
     public static int reduceSigned(int a) {
-        int result = a % Q;
-        // Constant-time: mask = 0xFFFFFFFF if result < 0, else 0
-        int mask = result >> 31;
-        return result + (Q & mask);
-    }
-
-    /**
-     * Montgomery reduction: given a < q * 2^16, computes a * 2^-16 mod q.
-     *
-     * @param a the value to reduce
-     * @return Montgomery-reduced value in [-q/2, q/2]
-     */
-    public static int montgomeryReduce(int a) {
-        int t = (short) (a * Q_INV);
-        return (a - t * Q) >> 16;
+        // For small negative values, simply add Q if negative
+        // mask = 0xFFFFFFFF if a < 0, else 0
+        int mask = a >> 31;
+        return a + (Q & mask);
     }
 
     /**

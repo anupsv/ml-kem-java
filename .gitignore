@@ -22,3 +22,7 @@ hs_err_pid*
 
 # Logs
 *.log
+
+# Claude memory files
+.claude/
+CLAUDE.md

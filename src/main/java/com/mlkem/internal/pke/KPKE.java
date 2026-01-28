@@ -121,13 +121,16 @@ public final class KPKE {
             byte[] prfOutput = PRF.prfEta(randomness, nonce++, eta1);
             Polynomial r = Polynomial.sampleCBD(prfOutput, eta1);
             rHat[i] = r.toNtt();
+            ConstantTime.zeroize(prfOutput);
         }
         for (int i = 0; i < k; i++) {
             byte[] prfOutput = PRF.prfEta(randomness, nonce++, eta2);
             e1[i] = Polynomial.sampleCBD(prfOutput, eta2);
+            ConstantTime.zeroize(prfOutput);
         }
         byte[] prfOutput = PRF.prfEta(randomness, nonce, eta2);
         Polynomial e2 = Polynomial.sampleCBD(prfOutput, eta2);
+        ConstantTime.zeroize(prfOutput);
 
         NttVector rHatVec = new NttVector(rHat);
 
