@@ -63,4 +63,23 @@ public interface MLKEM {
      * @return the parameter set
      */
     ParameterSet getParameterSet();
+
+    /**
+     * Validates an encapsulation (public) key according to FIPS 203.
+     * Checks that the key has the correct length and that all encoded
+     * coefficients are in the valid range [0, q-1].
+     *
+     * @param keyBytes the encoded encapsulation key
+     * @return true if the key is valid, false otherwise
+     */
+    boolean validateEncapsulationKey(byte[] keyBytes);
+
+    /**
+     * Validates a decapsulation (private) key according to FIPS 203.
+     * Checks that the key has the correct length and structure.
+     *
+     * @param keyBytes the encoded decapsulation key
+     * @return true if the key is valid, false otherwise
+     */
+    boolean validateDecapsulationKey(byte[] keyBytes);
 }

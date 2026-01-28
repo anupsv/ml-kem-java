@@ -101,6 +101,9 @@ public final class NttMatrix {
      * Generates the public matrix A from a seed (ExpandA in FIPS 203).
      * Each element A[i][j] is sampled uniformly using XOF(rho, j, i).
      *
+     * Per FIPS 203 Algorithm 7 (SampleNTT), the sampled coefficients are
+     * already in NTT representation - no NTT transform is applied.
+     *
      * @param rho the 32-byte seed
      * @param k the matrix dimension
      * @return the generated matrix in NTT domain
@@ -112,8 +115,9 @@ public final class NttMatrix {
             for (int j = 0; j < k; j++) {
                 // Note: XOF uses (j, i) order as per FIPS 203
                 XOF xof = XOF.create(rho, j, i);
-                Polynomial poly = Polynomial.sampleUniform(xof);
-                matrix.set(i, j, poly.toNtt());
+                // SampleNTT produces coefficients already in NTT form
+                NttPolynomial nttPoly = NttPolynomial.sampleNTT(xof);
+                matrix.set(i, j, nttPoly);
             }
         }
 

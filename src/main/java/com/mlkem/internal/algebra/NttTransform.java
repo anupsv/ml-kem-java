@@ -46,6 +46,31 @@ public final class NttTransform {
     };
 
     /**
+     * Precomputed gamma values for NTT multiplication (Algorithm 11 in FIPS 203).
+     * GAMMAS[i] = zeta^(2*BitRev7(i)+1) mod q for i=0..127
+     *
+     * These are the roots used in base-case multiplication in the NTT domain.
+     */
+    public static final int[] GAMMAS = {
+        17, 3312, 2761, 568, 583, 2746, 2649, 680,
+        1637, 1692, 723, 2606, 2288, 1041, 1100, 2229,
+        1409, 1920, 2662, 667, 3281, 48, 233, 3096,
+        756, 2573, 2156, 1173, 3015, 314, 3050, 279,
+        1703, 1626, 1651, 1678, 2789, 540, 1789, 1540,
+        1847, 1482, 952, 2377, 1461, 1868, 2687, 642,
+        939, 2390, 2308, 1021, 2437, 892, 2388, 941,
+        733, 2596, 2337, 992, 268, 3061, 641, 2688,
+        1584, 1745, 2298, 1031, 2037, 1292, 3220, 109,
+        375, 2954, 2549, 780, 2090, 1239, 1645, 1684,
+        1063, 2266, 319, 3010, 2773, 556, 757, 2572,
+        2099, 1230, 561, 2768, 2466, 863, 2594, 735,
+        2804, 525, 1092, 2237, 403, 2926, 1026, 2303,
+        1143, 2186, 2150, 1179, 2775, 554, 886, 2443,
+        1722, 1607, 1212, 2117, 1874, 1455, 1029, 2300,
+        2110, 1219, 2935, 394, 885, 2444, 2154, 1175
+    };
+
+    /**
      * Precomputed inverse zeta values for inverse NTT.
      * ZETAS_INV[i] = -zeta^(BitRev7(127-i)) mod q
      */
@@ -117,7 +142,7 @@ public final class NttTransform {
                 for (int j = start; j < start + len; j++) {
                     int t = f[j];
                     f[j] = add(t, f[j + len]);
-                    f[j + len] = mul(zeta, sub(t, f[j + len]));
+                    f[j + len] = mul(zeta, sub(f[j + len], t));
                 }
             }
         }
@@ -159,11 +184,11 @@ public final class NttTransform {
         int[] hHat = new int[N];
 
         for (int i = 0; i < 128; i++) {
-            int zeta = ZETAS[64 + i];
+            int gamma = GAMMAS[i];
             int[] c = baseCaseMul(
                 fHat[2 * i], fHat[2 * i + 1],
                 gHat[2 * i], gHat[2 * i + 1],
-                zeta
+                gamma
             );
             hHat[2 * i] = c[0];
             hHat[2 * i + 1] = c[1];

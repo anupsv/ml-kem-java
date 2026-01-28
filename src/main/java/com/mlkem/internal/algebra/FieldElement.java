@@ -27,10 +27,12 @@ public final class FieldElement {
         // Barrett reduction: a - floor(a * BARRETT_CONST / 2^26) * q
         int t = (int) (((long) a * BARRETT_CONST) >> 26);
         int result = a - t * Q;
-        // Constant-time conditional subtraction:
-        // mask = 0xFFFFFFFF if result >= Q, else 0
-        int mask = (Q - 1 - result) >> 31;
-        return result - (Q & mask);
+        // Handle negative result (t was one too high): add Q if result < 0
+        int negMask = result >> 31;
+        result = result + (Q & negMask);
+        // Handle result >= Q: subtract Q if result >= Q
+        int posMask = (Q - 1 - result) >> 31;
+        return result - (Q & posMask);
     }
 
     /**
